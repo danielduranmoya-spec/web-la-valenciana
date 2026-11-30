@@ -361,7 +361,7 @@ function tesela(cat){
       <h2 class="por-tesela__titulo" id="${idt}"><a href="${url.cat(cat)}">${esc(c.nombre)}</a></h2>
       <p class="por-tesela__frase">${esc(t.frase)}</p>
       <ul class="por-tesela__subs" role="list">
-        ${subs.map(s => `<li><a class="por-sub" href="${url.cat(cat, s.id)}"><span><span class="por-sub__n">${esc(s.n)}</span>&nbsp;<span class="por-sub__cuenta">(${s.cuenta})</span></span></a></li>`).join("")}
+        ${subs.map(s => `<li><a class="por-sub" href="${url.cat(cat, s.id)}"><span><span class="por-sub__n">${esc(s.n)}</span>&nbsp;<span class="por-sub__cuenta">(${s.cuenta || "pronto"})</span></span></a></li>`).join("")}
       </ul>
       <a class="boton boton--secundario por-tesela__boton" href="${url.cat(cat)}">${esc(t.boton)}</a>
     </div>

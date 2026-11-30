@@ -213,18 +213,31 @@ function pildorasCat(p){
   const u = U(), url = LV.rutas.url;
   const total = D().productosDe(p.cat).length;
   const ch = `<span class="pildora__check" aria-hidden="true">${ic("check")}</span>`;
-  const una = (href, txt, n, activa) => `<li><a class="pildora" href="${href}"${activa ? ' aria-current="page"' : ""}>${ch}<span>${u.esc(txt)}</span> <span class="pildora__n">(${n})</span></a></li>`;
+  const una = (href, txt, n, activa) => `<li><a class="pildora" href="${href}"${activa ? ' aria-current="page"' : ""}>${ch}<span>${u.esc(txt)}</span> <span class="pildora__n">(${n || "pronto"})</span></a></li>`;
+  // subsección de primer nivel activa (si se está en una hija, su madre) y sus hijas, en una segunda fila
+  const madre = p.sub ? (D().padreDe(p.sub) || p.sub) : null;
+  const hijas = madre ? D().hijas(p.cat, madre) : [];
+  const nombreMadre = madre ? D().subcategoria(p.cat, madre).n : "";
   return `<nav class="lis-subs" aria-label="Secciones de ${u.esc(p.categoria.nombre)}"><ul class="pildoras pildoras--desliza">
 ${una(url.categoria(p.cat), "Todo", total, !p.sub)}
-${D().subcategorias(p.cat).filter(s => s.cuenta).map(s => una(url.categoria(p.cat, s.id), s.n, s.cuenta, s.id === p.sub)).join("")}
-</ul></nav>`;
+${D().subcategorias(p.cat).map(s => una(url.categoria(p.cat, s.id), s.n, s.cuenta, s.id === madre)).join("")}
+</ul>${hijas.length ? `<ul class="pildoras pildoras--desliza lis-subs__hijas" aria-label="Dentro de ${u.esc(nombreMadre)}">
+${una(url.categoria(p.cat, madre), "Todo " + nombreMadre.toLowerCase(), D().productosDe(p.cat, madre).length, p.sub === madre)}
+${hijas.map(s => una(url.categoria(p.cat, s.id), s.n, s.cuenta, s.id === p.sub)).join("")}
+</ul>` : ""}</nav>`;
 }
 function migasCat(p){
   const url = LV.rutas.url;
+  const madre = p.sub && D().padreDe(p.sub);
+  if (madre) return U().migas([["Inicio", url.inicio()], [p.categoria.nombre, url.categoria(p.cat)], [D().subcategoria(p.cat, madre).n, url.categoria(p.cat, madre)], [p.subcategoria.n]]);
   return p.sub
     ? U().migas([["Inicio", url.inicio()], [p.categoria.nombre, url.categoria(p.cat)], [p.subcategoria.n]])
     : U().migas([["Inicio", url.inicio()], [p.categoria.nombre]]);
 }
+
+/* Hora del último toque en una píldora de subsección (en el móvil los enlaces no reciben el foco al tocarlos). */
+let ultimaPildora = 0;
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".lis-subs a")) ultimaPildora = Date.now(); }, true);
 
 LV.vistas.categoria = {
   titulo: p => p.sub ? `${p.subcategoria.n} · ${p.categoria.nombre}` : p.categoria.nombre,
@@ -249,8 +262,8 @@ ${ayudaHTML()}
     main.querySelectorAll(".lis-productos .tarjeta[data-r]:not([data-r-retardo])").forEach(t => t.setAttribute("data-r-retardo", "800"));
     LV.tarjeta.montar(main);
     // en móvil, la píldora activa a la vista dentro de la tira deslizante
-    const act = main.querySelector('.lis-subs [aria-current="page"]'), tira = act && act.closest(".pildoras");
-    if (act && tira && tira.scrollWidth > tira.clientWidth) tira.scrollLeft = Math.max(0, act.offsetLeft - tira.offsetLeft - 16);
+    main.querySelectorAll('.lis-subs [aria-current="page"]').forEach(act => { const tira = act.closest(".pildoras");
+      if (tira && tira.scrollWidth > tira.clientWidth) tira.scrollLeft = Math.max(0, act.offsetLeft - tira.offsetLeft - 16); });
     ctl = controlador(main, { clave: claveCat(p), lista: () => D().productosDe(this._p.cat, this._p.sub) });
   },
   desmontar(){ if (ctl) ctl.quitar(); ctl = null; },
@@ -270,12 +283,30 @@ ${ayudaHTML()}
       h.querySelector(".lis-cab__pano").classList.add("in");          // el paño ya está puesto: no se vuelve a desenrollar
       cab.replaceWith(h);
     }
-    main.querySelectorAll(".lis-subs .pildora").forEach(a => {
-      const si = a.getAttribute("href") === LV.rutas.url.categoria(p.cat, p.sub || undefined);
-      if (si) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-    });
+    // píldoras: se vuelven a pintar (la fila de abajo cambia según la sección: Abanicos › De novia…)
+    const nav = main.querySelector(".lis-subs");
+    if (nav) {
+      const enfocada = document.activeElement && nav.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+      const scrolls = [...nav.querySelectorAll(".pildoras")].map(x => x.scrollLeft);
+      const tmp = document.createElement("div"); tmp.innerHTML = pildorasCat(p);
+      const nueva = tmp.firstElementChild; nav.replaceWith(nueva);
+      nueva.querySelectorAll(".pildoras").forEach((x, i) => { x.scrollLeft = scrolls[i] || 0; });
+      if (enfocada) { const a = nueva.querySelector(`a[href="${enfocada}"]`); if (a) a.focus({ preventScroll: true }); }
+      nueva.querySelectorAll(".pildoras").forEach(tira => { const act = tira.querySelector('[aria-current="page"]');
+        if (act && tira.scrollWidth > tira.clientWidth && (act.offsetLeft < tira.scrollLeft || act.offsetLeft + act.offsetWidth > tira.scrollLeft + tira.clientWidth)) tira.scrollLeft = Math.max(0, act.offsetLeft - tira.offsetLeft - 16); });
+    }
     const h2 = main.querySelector("[data-lis-h2]"); if (h2) h2.textContent = `Artículos de ${p.sub ? p.subcategoria.n : p.categoria.nombre}`;
     tit(this.titulo(p));
+    // posición: si se ha pulsado una píldora, la página se queda donde está (con las píldoras a la vista);
+    // si se llega desde el menú, el buscador u otro enlace, se sube arriba. Antes se conservaba siempre
+    // la altura de la sección anterior y, como Lanas tiene pocos artículos, se aparecía abajo del todo,
+    // en «¿No lo encuentra?», hasta que se pulsaba otra vez.
+    const desdePildora = Date.now() - ultimaPildora < 1500;
+    if (!desdePildora) window.scrollTo(0, 0);
+    else {
+      const ctr = main.querySelector(".lis-controles"), alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--alto-cab-actual")) || 0;
+      if (ctr && ctr.getBoundingClientRect().top < alto) window.scrollTo(0, Math.max(0, ctr.getBoundingClientRect().top + window.scrollY - alto - 8));
+    }
     // foco: si la persona pulsó una píldora, se queda en ella; si no (Atrás, enlace externo…), al nuevo <h1>
     const act = document.activeElement;
     if (!act || act === document.body || act === main || !main.contains(act)) {
@@ -362,7 +393,7 @@ ${destacadosHTML()}
     const ch = `<span class="pildora__check" aria-hidden="true">${ic("check")}</span>`;
     const filtro = cats.length > 1 ? `<div class="bus-filtros" role="group" aria-label="Mostrar"><ul class="pildoras pildoras--desliza">
 <li><button type="button" class="pildora" data-lis-filtro="todo" aria-pressed="${st.filtro === "todo"}">${ch}<span>Todo</span> <span class="pildora__n">(${res.length})</span></button></li>
-${cats.map(([c, n]) => `<li><button type="button" class="pildora" data-lis-filtro="${c}" aria-pressed="${st.filtro === c}">${ch}<span>${u.esc(D().categoria(c).nombre)}</span> <span class="pildora__n">(${n})</span></button></li>`).join("")}
+${cats.map(([c, n]) => `<li><button type="button" class="pildora" data-lis-filtro="${c}" aria-pressed="${st.filtro === c}">${ch}<span>${u.esc(D().categoria(c).nombre)}</span> <span class="pildora__n">(${n || "pronto"})</span></button></li>`).join("")}
 </ul></div>` : "";
     const parcial = r.parcial ? `<div class="aviso bus-parcial" data-r>${ic("info")}<p><strong>No hay nada con todas tus palabras.</strong> Te mostramos lo que más se parece a «${u.esc(q)}».</p></div>` : "";
     return `<div class="bus bus--con">

@@ -61,6 +61,12 @@ const aPed = r => ({ ref: r.ref, t: Date.parse(r.creado), cli: r.cliente, tel: r
   localidad: r.localidad || "", canal: r.canal, entrega: r.entrega, lineas: (r.lineas || []).map(l => ({ id: l.id, n: l.nombre, ver: l.version || "", q: +l.q, precio: +l.precio })),
   sub: +r.subtotal, envio: +r.envio, descuento: +r.descuento || 0, codigo: r.codigo, total: +r.total, estado: r.estado, notas: r.notas || "", interna: r.nota_interna || "", paypal: r.paypal_id });
 
+/* Subsecciones de tercer nivel (Abanicos › Abanicos de novia): cada hija va justo debajo de su madre. */
+function ordenarSubs(l){
+  const ids = new Set(l.map(s => s.id)), top = l.filter(s => !s.padre || !ids.has(s.padre));
+  return top.flatMap(t => [t, ...l.filter(s => s.padre === t.id)]);
+}
+const nombreSub = s => s.padre && subN[s.padre] ? `${subN[s.padre]} › ${s.n}` : s.n;
 async function cargar(){
   const q = (t, f) => f(sb.from(t)).then(({ data, error }) => { if (error) throw error; return data; });
   const [prods, peds, movs, reg, cods, ajs, adms, cats, subs] = await Promise.all([
@@ -81,7 +87,7 @@ async function cargar(){
   S.codigos = cods.map(c => ({ cod: c.codigo, tipo: c.tipo, valor: +c.valor, usos: c.usos, activo: c.activo, hasta: c.hasta }));
   S.ajustes = Object.fromEntries(ajs.map(a => [a.clave, a.valor]));
   S.admins = adms;
-  S.cats = cats.map(c => ({ id: c.id, n: c.nombre, subs: subs.filter(s => s.cat === c.id).map(s => ({ id: s.id, n: s.nombre, orden: s.orden })) }));
+  S.cats = cats.map(c => ({ id: c.id, n: c.nombre, subs: ordenarSubs(subs.filter(s => s.cat === c.id).map(s => ({ id: s.id, n: s.nombre, orden: s.orden, padre: s.padre || null }))) }));
   subN = Object.fromEntries(subs.map(s => [s.id, s.nombre])); catN = Object.fromEntries(cats.map(c => [c.id, c.nombre]));
 }
 
@@ -501,7 +507,7 @@ function abrirProducto(id){
   <form class="form" id="fp" novalidate>
     <label class="c ancho">Nombre<input class="campo" id="fn" value="${esc(p.n)}" placeholder="Ej.: Hilo de coser algodón 250 m"></label>
     <label class="c">Sección<select class="campo" id="fc">${S.cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>
-    <label class="c">Subsección<select class="campo" id="fs">${subsDe(p.cat).map(s => `<option value="${s.id}" ${p.sub === s.id ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select></label>
+    <label class="c">Subsección<select class="campo" id="fs">${subsDe(p.cat).map(s => `<option value="${s.id}" ${p.sub === s.id ? "selected" : ""}>${esc(nombreSub(s))}</option>`).join("")}</select></label>
     <label class="c">Precio de venta (€) <small>IVA incluido</small><input class="campo" id="fpr" inputmode="decimal" value="${p.precio ? p.precio.toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
     <label class="c">Coste (€) <small>Para el margen; no se ve en la web</small><input class="campo" id="fco" inputmode="decimal" value="${p.coste ? p.coste.toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
     <label class="c">Stock<input class="campo" id="fu" inputmode="decimal" value="${coma(p.uds)}"></label>
@@ -524,7 +530,7 @@ function abrirProducto(id){
     <p class="mini ancho" id="fmarg"></p>
     <p class="ancho error" id="ferr" role="alert"></p>
   </form>`, `<button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn prin" type="button" id="fok">${id ? "Guardar cambios" : "Añadir a la tienda"}</button>`);
-  $("#fc").onchange = e => $("#fs").innerHTML = subsDe(e.target.value).map(s => `<option value="${s.id}">${esc(s.n)}</option>`).join("");
+  $("#fc").onchange = e => $("#fs").innerHTML = subsDe(e.target.value).map(s => `<option value="${s.id}">${esc(nombreSub(s))}</option>`).join("");
   const marg = () => { const v = leerNum($("#fpr").value), c = leerNum($("#fco").value); $("#fmarg").textContent = v > 0 && c > 0 ? `Margen: ${eur(v / 1.21 - c)} por ${$("#fme").checked ? "metro" : "unidad"} (${Math.round((v / 1.21 - c) / (v / 1.21) * 100)} % sin IVA)` : ""; };
   $("#fpr").oninput = marg; $("#fco").oninput = marg; marg();
   // fotos: lista de URLs; las nuevas se suben al elegirlas
@@ -646,9 +652,9 @@ enlazar.ofertas = () => {
 };
 
 /* ===== SECCIONES ===== */
-V.categorias = () => cab("Secciones", "Las secciones y subsecciones del menú de la tienda. Puede renombrarlas, añadir nuevas o cambiar su orden.") + `<div class="vista"><div class="rejilla r2" style="align-items:start">${S.cats.map((c, ci) => `<section class="bloque"><h2>${esc(c.n)}</h2><div class="lista">${c.subs.map((s, si) => `<div class="fila"><div class="cr"><input class="campo" data-rs="${ci}:${si}" value="${esc(s.n)}" aria-label="Nombre de la subsección" style="width:100%"></div><span class="mini num">${S.productos.filter(p => p.sub === s.id).length} prod.</span><button class="icono" type="button" data-sube="${ci}:${si}" aria-label="Subir" ${si ? "" : "disabled"}>↑</button></div>`).join("")}</div>
+V.categorias = () => cab("Secciones", "Las secciones y subsecciones del menú de la tienda. Puede renombrarlas, añadir nuevas o cambiar su orden.") + `<div class="vista"><div class="rejilla r2" style="align-items:start">${S.cats.map((c, ci) => `<section class="bloque"><h2>${esc(c.n)}</h2><div class="lista">${c.subs.map((s, si) => `<div class="fila"${s.padre ? ' style="padding-left:28px"' : ""}><div class="cr">${s.padre ? `<span class="mini">${esc(subN[s.padre] || "")} ›</span>` : ""}<input class="campo" data-rs="${ci}:${si}" value="${esc(s.n)}" aria-label="Nombre de la subsección" style="width:100%"></div><span class="mini num">${S.productos.filter(p => p.sub === s.id || (p._fila && Array.isArray(p._fila.tambien) && p._fila.tambien.includes(s.id))).length} prod.</span><button class="icono" type="button" data-sube="${ci}:${si}" aria-label="Subir" ${si ? "" : "disabled"}>↑</button></div>`).join("")}</div>
   <div class="filtros" style="margin-top:10px"><input class="campo" data-nsn="${ci}" placeholder="Nueva subsección" aria-label="Nueva subsección en ${esc(c.n)}" style="flex:1"><button class="btn pq" type="button" data-ns="${ci}">${ic("mas")}Añadir</button></div></section>`).join("")}</div>
-  <p class="mini">Las subsecciones nuevas aparecen en la tienda cuando tengan productos. Para que salgan también en el menú desplegable, pídamelo y las añado al diseño.</p></div>`;
+  <p class="mini">Las subsecciones nuevas salen en el menú de la tienda al momento, con «pronto» hasta que tengan su primer producto con foto. Las que van con «›» están dentro de otra (p. ej. Abanicos › Abanicos de novia).</p></div>`;
 enlazar.categorias = () => {
   $$("[data-rs]").forEach(i => i.onchange = async () => { const [a, b] = i.dataset.rs.split(":").map(Number), s = S.cats[a].subs[b], ant = s.n, nuevo = i.value.trim(); if (!nuevo) { i.value = ant; return; }
     await bd(sb.from("subcategorias").update({ nombre: nuevo }).eq("id", s.id), "Nombre cambiado"); s.n = nuevo; subN[s.id] = nuevo; registrar(`Renombró la subsección «${ant}» a «${nuevo}»`); });

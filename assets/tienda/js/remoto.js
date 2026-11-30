@@ -15,7 +15,10 @@ const D = LV.datos;
 const cab = () => ({ apikey: cfg.clave, "Content-Type": "application/json" });
 const COLS = "id,cat,sub,nombre,precio,icono,descripcion,variantes,tipo_var,medidas,tipo_medida,por_metro,precios,etiqueta,detalles,destacado,novedad,oferta,uds,umbral,orden";
 const COLS_FOTOS = COLS + ",fotos";
+const COLS_TODO = COLS_FOTOS + ",tambien";           // «tambien» llega con actualizar-5.sql; si aún no existe, se pide sin ella
 let conectado = false;
+/* Secciones quitadas del diseño: si la base todavía las tiene (no se ha ejecutado actualizar-5.sql), no se enseñan. */
+const RETIRADAS = new Set(["lenceria"]);
 
 function pedir(ruta, opciones = {}){
   return fetch(cfg.url + "/rest/v1/" + ruta, { ...opciones, headers: { ...cab(), ...(opciones.headers || {}) } })
@@ -31,13 +34,15 @@ function nuevo(r){
     variantes, tipoVar: r.tipo_var || (conColor ? "color" : variantes.length > 1 ? "modelo" : null), conColor,
     medidas: r.medidas || [], tipoMedida: r.tipo_medida || ((r.medidas || []).length ? "medida" : null), porMetro,
     unidad: porMetro ? "m" : "ud.", min: porMetro ? 0.5 : 1, paso: porMetro ? 0.5 : 1, max: porMetro ? 50 : 20,
-    precios: r.precios || null, etiqueta: r.etiqueta || null, stock: "si", detalles: r.detalles || [],
+    precios: r.precios || null, etiqueta: r.etiqueta || null, stock: "si", detalles: r.detalles || [], tambien: Array.isArray(r.tambien) ? r.tambien : [],
     destacado: !!r.destacado, novedad: !!r.novedad, orden: r.orden || 0 };
 }
 function aplicar(filas, ajustes, subs){
   const P = D.PRODUCTOS, porId = Object.fromEntries(filas.map(r => [r.id, r]));
   // subsecciones nuevas o renombradas
-  (subs || []).forEach(s => { const c = D.CATS[s.cat]; if (!c) return; c.subs[s.id] = { ...(c.subs[s.id] || {}), n: s.nombre, txt: s.texto || (c.subs[s.id] || {}).txt || "" }; });
+  //  (padre = tercer nivel; si la base aún no tiene esa columna, vale lo que diga datos.js)
+  (subs || []).forEach(s => { const c = D.CATS[s.cat]; if (!c || RETIRADAS.has(s.id)) return; const ant = c.subs[s.id] || {};
+    c.subs[s.id] = { ...ant, n: s.nombre, txt: s.texto || ant.txt || "", ...("padre" in s ? { padre: s.padre || undefined } : {}) }; });
   // quitar lo que ya no está (oculto o borrado)
   //  (salvo los productos con fotos propias en el repositorio que aún no se han dado de alta en la base:
   //   así se ven en cuanto se suben, antes de ejecutar el SQL que los añade a la trastienda)
@@ -55,6 +60,7 @@ function aplicar(filas, ajustes, subs){
       if (r.variantes && r.variantes.length) p.variantes = r.variantes.map(v => ({ n: v.n, c: v.c || D.COL[v.n] || null, ...((v.foto || fotoDe[v.n]) ? { foto: v.foto || fotoDe[v.n] } : {}) }));
       if (Array.isArray(r.medidas)) p.medidas = r.medidas;
       if (r.detalles) p.detalles = r.detalles;
+      if (Array.isArray(r.tambien)) p.tambien = r.tambien;
       p.etiqueta = r.etiqueta || null; p.destacado = !!r.destacado; p.novedad = !!r.novedad; p.precios = r.precios || null; p.orden = r.orden;
     }
     p.fotos = Array.isArray(r.fotos) ? r.fotos.filter(u => /^https:\/\//.test(u)) : [];
@@ -119,9 +125,9 @@ function aviso(){
 // (conexión lenta), se aplica igualmente y se avisa con «lv:catalogo-actualizado» para repintar lo necesario.
 let arrancada = false;
 const traer = !cfg.url ? Promise.resolve(null) : Promise.all([
-  pedir(`productos?select=${COLS_FOTOS}&order=orden`).catch(() => pedir(`productos?select=${COLS}&order=orden`)),
+  pedir(`productos?select=${COLS_TODO}&order=orden`).catch(() => pedir(`productos?select=${COLS_FOTOS}&order=orden`)).catch(() => pedir(`productos?select=${COLS}&order=orden`)),
   pedir("ajustes?select=clave,valor"),
-  pedir("subcategorias?select=id,cat,nombre,texto,orden&order=orden")
+  pedir("subcategorias?select=id,cat,nombre,texto,orden,padre&order=orden").catch(() => pedir("subcategorias?select=id,cat,nombre,texto,orden&order=orden"))
 ]).then(([filas, ajustes, subs]) => {
   if (!Array.isArray(filas) || !filas.length) return false;
   aplicar(filas, ajustes, subs); conectado = true;

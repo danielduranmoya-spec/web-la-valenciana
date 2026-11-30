@@ -60,7 +60,8 @@ function htmlBusca(id, clase, ejemplo = "Botones, lana, medias…"){
   </form>`;
 }
 
-const cuentaSR = n => `<span class="mm-n"><span class="visualmente-oculto">, </span>${n}<span class="visualmente-oculto"> artículos</span></span>`;
+const cuentaSR = n => n ? `<span class="mm-n"><span class="visualmente-oculto">, </span>${n}<span class="visualmente-oculto"> artículos</span></span>`
+  : `<span class="mm-n mm-n--pronto"><span class="visualmente-oculto">, </span>pronto</span>`;
 
 function htmlMegamenu(cat){
   const C = D.categoria(cat), subs = D.subcategorias(cat), d = DESTACADO[cat];
@@ -405,7 +406,11 @@ function montarMenu(){
     if (a){
       // al elegir un destino, el menú se cierra; el router enfoca el h1
       const h = a.getAttribute("href");
-      if (h.startsWith("#/")) cerrarMenu(h === location.hash, h !== location.hash);
+      if (h.startsWith("#/")) {
+        cerrarMenu(h === location.hash, h !== location.hash);
+        // si ya estás en esa página, el menú te lleva arriba del todo (antes no hacía nada y parecía que no respondía)
+        if (h === location.hash) window.scrollTo({ top: 0, behavior: U.reducido() ? "auto" : "smooth" });
+      }
     }
   });
 }

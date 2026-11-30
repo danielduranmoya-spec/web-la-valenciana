@@ -152,3 +152,8 @@
 
 .bus-destacados { margin-top: var(--s-seccion); padding-top: var(--s-8); border-top: var(--filete); }
 .bus-destacados__titulo { margin-bottom: var(--s-titulo-contenido); }
+
+/* Tercer nivel (Abanicos › Abanicos de novia…): segunda fila de píldoras, algo más pequeña y separada por una línea */
+.lis-subs__hijas { margin-top: var(--s-3, 12px); padding-top: var(--s-3, 12px); border-top: 1px solid var(--c-linea, rgba(47,42,38,.12)); }
+.lis-subs__hijas .pildora { font-size: .95em; }
+@media (max-width: 759px) { .lis-subs__hijas { border-top: 0; margin-top: 0; padding-top: 0; } }

@@ -67,15 +67,31 @@ const CATS = {
   },
   complementos:{
     id:"complementos", nombre:"Complementos", corto:"los complementos", lienzo:"lavanda",
-    texto:"Medias, calcetines, bolsos y detalles para completar el vestir de cada día y el de fiesta.",
+    texto:"Medias, calcetines, bolsos, abanicos y detalles para completar el vestir de cada día y el de fiesta.",
+    /* Subsecciones con `padre` = tercer nivel (p. ej. Abanicos › Abanicos de novia). En los menús solo salen las de primer nivel;
+       las hijas aparecen como píldoras dentro de su sección. Un producto puede salir también en otras con `tambien`. */
     subs:{
-      medias:{n:"Medias y pantis", txt:"Transparentes, tupidas y de descanso, en todas las tallas."},
+      invitadas:{n:"Invitadas y ceremonia", txt:"Para bodas, bautizos y comuniones: tocados, bolsos de fiesta, chales y todo lo que completa el vestido."},
+      comuniones:{n:"Comuniones niñas", padre:"invitadas", txt:"Detalles para el día de la Primera Comunión: guantes, diademas, limosneras, medias y calcetines de ceremonia."},
+      medias:{n:"Medias y pantis", txt:"Transparentes, tupidas y de descanso, en todas las tallas. También calcetines de caballero."},
+      "medias-caballero":{n:"Caballero", padre:"medias", txt:"Calcetines de ejecutivo y de vestir para caballero."},
       calcetines:{n:"Calcetines", txt:"De vestir, térmicos, invisibles y sin puño que no aprieta."},
-      lenceria:{n:"Lencería y ropa interior", txt:"Algodón suave, costuras planas y tallas amplias."},
       panuelos:{n:"Pañuelos y bufandas", txt:"Seda, viscosa y punto para el cuello, el pelo o el bolso."},
       bolsos:{n:"Bolsos y monederos", txt:"Bolsos de hombro, bandoleras, carteras y el monedero de boquilla de siempre."},
       bisuteria:{n:"Bisutería", txt:"Perlas, pulseras y broches con cierres fáciles de poner."},
-      abanicos:{n:"Abanicos", txt:"De madera y tela, de encaje para ceremonia, y su funda."},
+      abanicos:{n:"Abanicos", txt:"De novia, de ceremonia, de batista, clásicos y de madera, y su funda."},
+      "abanicos-novia":{n:"Abanicos de novia", padre:"abanicos", txt:"Blancos, marfil y de encaje para el día de la boda."},
+      "abanicos-ceremonia":{n:"Abanicos de ceremonia", padre:"abanicos", txt:"Para madrinas e invitadas: encaje, seda y colores a juego con el vestido."},
+      "abanicos-batista":{n:"Abanicos de tejido batista", padre:"abanicos", txt:"Con país de batista, una tela fina y ligera de algodón o hilo, lisa o bordada."},
+      "abanicos-clasicos":{n:"Abanicos clásicos", padre:"abanicos", txt:"Los de toda la vida, pintados y estampados, para el verano."},
+      "abanicos-madera":{n:"Abanicos de madera", padre:"abanicos", txt:"Con varillaje de madera, lisa, calada o pintada."},
+      "abanicos-23":{n:"Abanicos de 23 cm", padre:"abanicos", txt:"El tamaño más cómodo para llevar en el bolso."},
+      guantes:{n:"Guantes", txt:"De piel, de punto y de ceremonia, para el frío y para las fiestas."},
+      caballero:{n:"Caballero", txt:"Solo para él: carteras, gorras, paraguas y calcetines de ejecutivo."},
+      "caballero-carteras":{n:"Carteras", padre:"caballero", txt:"Carteras y billeteras de caballero."},
+      "caballero-gorras":{n:"Gorras", padre:"caballero", txt:"Gorras y boinas de caballero."},
+      "caballero-paraguas":{n:"Paraguas", padre:"caballero", txt:"Paraguas de caballero, plegables y de bastón."},
+      "caballero-calcetines":{n:"Calcetines de ejecutivo", padre:"caballero", txt:"Calcetín de vestir fino, de hilo de Escocia, que no se cae."},
       paraguas:{n:"Paraguas", txt:"Plegables automáticos y de bastón grande."},
       pelo:{n:"Accesorios para el pelo", txt:"Pinzas, diademas, horquillas y coleteros que no tiran."}
     }
@@ -97,7 +113,9 @@ const COMBINA = {
   cintas:["botones","apliques","cierres"], agujas:["hilos","corte","lanas"], lanas:["agujas","corte","empezar"],
   corte:["hilos","agujas","cierres"], cierres:["hilos","cintas","agujas"], apliques:["hilos","agujas","cintas"],
   empezar:["lanas","hilos","corte"], temporada:["medias","calcetines","panuelos"], regalar:["panuelos","bisuteria","abanicos"],
-  medias:["calcetines","lenceria","bolsos"], calcetines:["medias","lenceria","panuelos"], lenceria:["medias","calcetines","panuelos"],
+  medias:["calcetines","bolsos","panuelos"], calcetines:["medias","caballero","panuelos"],
+  invitadas:["abanicos","bolsos","bisuteria"], comuniones:["guantes","pelo","medias"], guantes:["panuelos","bolsos","invitadas"],
+  caballero:["calcetines","paraguas","bolsos"],
   panuelos:["bisuteria","bolsos","pelo"], bolsos:["panuelos","bisuteria","abanicos"], bisuteria:["panuelos","pelo","bolsos"],
   abanicos:["bolsos","panuelos","bisuteria"], paraguas:["panuelos","bolsos","medias"], pelo:["bisuteria","panuelos","abanicos"]
 };
@@ -153,6 +171,7 @@ function p(id,cat,sub,nombre,precio,icono,vars,desc,extra={}){
     etiqueta: extra.etiqueta || null,
     stock: extra.stock || "si",                  // "si" | "pocas" (de la web de referencia)
     detalles: extra.detalles || [],
+    tambien: extra.tambien || [],                // otras subsecciones donde sale también (p. ej. calcetín de ejecutivo en Caballero y en Medias › Caballero)
     destacado: !!extra.mas,
     novedad: false,                              // se marca abajo con NOVEDADES
     orden: PRODUCTOS.length
@@ -179,12 +198,11 @@ p("tijera-costura","merceria","corte","Tijeras de costura 21 cm",12.90,"tijera",
 p("elastico-plano","merceria","cierres","Elástico plano (metro)",0.70,"elastico",colores("Blanco","Negro"),"Para cinturillas de faldas y pantalones. Se vende por metros.",{mas:true,porMetro:true,tamanos:["10 mm","20 mm","30 mm"]});
 p("parche-rodilla","merceria","apliques","Rodilleras termoadhesivas (2 ud.)",2.95,"parche",colores("Azul marino","Negro","Gris marengo","Azulón"),"Se pegan con la plancha. Para reparar pantalones de niño y de trabajo.",{mas:true,detalles:["Par","Termoadhesivas"]});
 p("panti-20","complementos","medias","Panti transparente 20 den",3.95,"media",colores("Carne","Visón","Negro","Gris marengo","Azul marino"),"Panti fino de uso diario, con braguita reforzada y cintura cómoda.",{mas:true,tallas:["P","M","G","XG"],detalles:["20 deniers","Cintura ancha"]});
-p("calcetin-ejecutivo","complementos","calcetines","Calcetín de caballero hilo de Escocia",4.50,"calcetin",colores("Negro","Azul marino","Gris marengo","Marrón","Burdeos"),"Fino, fresco y resistente. El clásico de vestir.",{mas:true,tallas:["39-42","43-46"]});
-p("camiseta-interior","complementos","lenceria","Camiseta interior de algodón tirante ancho",8.90,"camiseta",colores("Blanco","Carne","Negro"),"Algodón suave que transpira. Puntilla discreta en el escote.",{mas:true,tallas:["S","M","L","XL","XXL"]});
+p("calcetin-ejecutivo","complementos","caballero-calcetines","Calcetín de caballero hilo de Escocia",4.50,"calcetin",colores("Negro","Azul marino","Gris marengo","Marrón","Burdeos"),"Fino, fresco y resistente. El clásico de vestir.",{mas:true,tallas:["39-42","43-46"],tambien:["medias-caballero","calcetines"]});
 p("panuelo-seda","complementos","panuelos","Pañuelo de seda estampado",18.90,"panuelo",colores("Estampado flores","Azul marino","Burdeos","Verde botella","Rosa empolvado"),"Pañuelo cuadrado de 90 × 90 cm. Para el cuello, el pelo o el asa del bolso.",{mas:true});
 p("monedero","complementos","bolsos","Monedero de boquilla",9.90,"monedero",colores("Negro","Burdeos","Estampado flores","Rosa empolvado","Azul marino"),"El monedero de toda la vida, con cierre de boquilla que se abre con facilidad.",{etiqueta:"Muy pedido"});
 p("pendientes-perla","complementos","bisuteria","Pendientes de perla de presión",8.90,"pendiente",colores("Nácar","Rosa empolvado","Gris perla"),"Perla sintética con cierre de presión fácil de poner.",{mas:true,tamanos:["6 mm","8 mm","10 mm"]});
-p("abanico-madera","complementos","abanicos","Abanico de madera y tela",9.90,"abanico",colores("Rosa empolvado","Negro","Celeste","Estampado flores","Rojo","Lila"),"Abanico clásico de 23 cm con varillaje de madera.",{mas:true});
+p("abanico-madera","complementos","abanicos-madera","Abanico de madera y tela",9.90,"abanico",colores("Rosa empolvado","Negro","Celeste","Estampado flores","Rojo","Lila"),"Abanico clásico de 23 cm con varillaje de madera.",{mas:true,tambien:["abanicos-clasicos","abanicos-23"]});
 p("paraguas-plegable","complementos","paraguas","Paraguas plegable automático",14.90,"paraguas",colores("Negro","Azul marino","Burdeos","Estampado lunares","Estampado flores"),"Se abre y se cierra con un botón. Cabe en el bolso.",{mas:true});
 p("pinza-pelo","complementos","pelo","Pinza de pelo de carey",4.95,"pinza",colores("Carey","Negro","Nácar","Rosa empolvado"),"Pinza tipo garra que sujeta el moño sin tirones.",{mas:true,tamanos:["Pequeña","Mediana","Grande"]});
 p("kit-costurero","capsulas","empezar","Cápsula Costurero básico",9.95,"costurero",colores("Rosa empolvado","Azul marino","Estampado flores"),"Estuche con hilos, agujas, botones, imperdibles, enhebrador y tijera. Un regalo práctico.",{mas:true,etiqueta:"Para regalar",detalles:["Más de 40 piezas","Estuche con cremallera"]});
@@ -279,16 +297,23 @@ const DESTACADOS = ["panti-descanso","hilo-coser-100","ovillo-acrilico","moneder
 const producto = id => PORID[id] || null;
 const categoria = cat => CATS[cat] || null;
 const subcategoria = (cat, sub) => (CATS[cat] && CATS[cat].subs[sub]) || null;
-/** Lista de subcategorías de una categoría: [{id, n, fondo, txt, cuenta}] */
-/*  Solo las que tienen productos: la tienda únicamente enseña artículos con foto real, y una subsección
-    vacía no aparece en menús ni listados hasta que se le añade el primero (desde aquí o desde la trastienda). */
-const subcategorias = cat => CATS[cat] ? Object.entries(CATS[cat].subs).map(([id,s])=>({id, ...s, cuenta: productosDe(cat,id).length})).filter(s=>s.cuenta) : [];
+/** Subsección madre de una hija (Abanicos de novia → abanicos); null si es de primer nivel. */
+const padreDe = sub => { const c = catDeSub(sub); const s = c && CATS[c].subs[sub]; return (s && s.padre && CATS[c].subs[s.padre]) ? s.padre : null; };
+/** Lista de subcategorías de PRIMER nivel de una categoría: [{id, n, txt, cuenta, hijas}]
+    Salen aunque aún no tengan artículos (la tienda solo enseña productos con foto real, y una sección recién
+    abierta se queda vacía hasta que se le sube el primero desde la trastienda). */
+const subcategorias = cat => CATS[cat] ? Object.entries(CATS[cat].subs).filter(([,s])=>!s.padre || !CATS[cat].subs[s.padre])
+  .map(([id,s])=>({id, ...s, cuenta: productosDe(cat,id).length, hijas: hijas(cat,id)})) : [];
+/** Subsecciones hijas (tercer nivel) de una subsección: [{id, n, txt, cuenta}] */
+const hijas = (cat, sub) => CATS[cat] ? Object.entries(CATS[cat].subs).filter(([,s])=>s.padre===sub).map(([id,s])=>({id, ...s, cuenta: productosDe(cat,id).length})) : [];
 /** Productos de una categoría (y subcategoría opcional), en orden del catálogo. */
 /** Nombre del token de lienzo de un producto o subcategoría: "rosa" | "lavanda" | "mantequilla" */
 const lienzoDe = (cat, sub) => (CATS[cat] && CATS[cat].subs[sub] && CATS[cat].subs[sub].lienzo) || (CATS[cat] && CATS[cat].lienzo) || "rosa";
 /** Color CSS del lienzo de un producto: "var(--c-rosa)" (sirve en style= y en fill= de SVG en línea) */
 const lienzo = prod => `var(--c-${lienzoDe(prod.cat, prod.sub)})`;
-const productosDe = (cat, sub) => PRODUCTOS.filter(x => x.cat===cat && (!sub || x.sub===sub));
+/*  Una subsección incluye los productos de sus hijas y los que la tienen en `tambien`. */
+const enSub = (x, sub) => x.sub===sub || padreDe(x.sub)===sub || (x.tambien||[]).some(t => t===sub || padreDe(t)===sub);
+const productosDe = (cat, sub) => PRODUCTOS.filter(x => x.cat===cat && (!sub || enSub(x, sub)));
 /** Categoría de una subcategoría (las ids de sub son únicas en todo el catálogo). */
 const catDeSub = sub => Object.keys(CATS).find(c => CATS[c].subs[sub]) || null;
 /** Precio unitario de una versión (la tarjeta regalo cambia de precio por importe). */
@@ -316,7 +341,7 @@ function parecidos(prod, n=8){
 /** «Llévelo a juego»: productos de las subcategorías de COMBINA (2 de cada una, alternando). */
 function aJuego(prod, n=6, excluir=[]){
   const fuera = new Set([prod.id, ...excluir]);
-  const listas = (COMBINA[prod.sub]||[]).map(s => productosDe(catDeSub(s), s).filter(x=>!fuera.has(x.id)));
+  const listas = (COMBINA[prod.sub]||COMBINA[padreDe(prod.sub)]||[]).map(s => productosDe(catDeSub(s), s).filter(x=>!fuera.has(x.id)));
   const out = [];
   for (let i=0; out.length<n && listas.some(l=>l[i]); i++) for (const l of listas) if (l[i] && out.length<n) out.push(l[i]);
   return out;
@@ -340,7 +365,7 @@ const iconos = () => [...new Set(PRODUCTOS.map(x=>x.icono))].sort();
 
 return Object.freeze({
   TIENDA, COL, CATS, COMBINA, PRODUCTOS, PORID, DESTACADOS, NOVEDADES, ROTULOS, PLURALES,
-  producto, categoria, subcategoria, subcategorias, productosDe, catDeSub, lienzoDe, lienzo,
+  producto, categoria, subcategoria, subcategorias, hijas, padreDe, productosDe, catDeSub, lienzoDe, lienzo,
   precioDe, tieneDesde, idxVariante, hayQueElegir, rotulo, textoVersiones,
   parecidos, aJuego, hermanos, iconos
 });

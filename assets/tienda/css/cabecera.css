@@ -392,3 +392,6 @@ html[data-texto] .cab--ancha:not(.cab--encogida) .cab-busca__boton .ico { displa
 @media (max-width: 1299px) { .cab--ancha.cab--encogida .cab-nav__item--extra2 { display: none; } }
 html[data-texto] .cab--ancha.cab--encogida .cab-nav__item--extra2 { display: none; }
 .cab--ancha:not(.cab--encogida) .cab-nav__lista { flex-wrap: wrap; row-gap: 0; column-gap: clamp(1rem, 2.4vw, var(--s-7)); }
+
+/* Sección recién abierta sin artículos todavía */
+.mm-n--pronto { font-style: italic; font-weight: 400; }

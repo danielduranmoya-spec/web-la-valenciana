@@ -29,6 +29,7 @@
   `assets/tienda/fotos/happy-cotton/`) y borra el producto de muestra `ovillo-algodon`. Las fotos por color van en `variantes[].foto`;
   la tienda las conserva aunque el panel guarde las versiones sin ese campo. Ya va incluido en `instalar.sql`.
 - `actualizar-4.sql` (23-11-2026): da de alta **100% Baby 3 DMC** (7 colores con foto) y **oculta** en la tienda los productos que todavía no tienen foto real, salvo un ejemplo por subsección. No borra nada: para volver a enseñar uno, súbale una foto en la trastienda y márquelo como visible.
+- `actualizar-5.sql` (30-11-2026): reorganiza **Complementos**. Retira *Lencería y ropa interior* (borra sus productos de ejemplo), abre *Invitadas y ceremonia* (› *Comuniones niñas*), *Guantes* y *Caballero* (› Carteras, Gorras, Paraguas, Calcetines de ejecutivo), divide *Abanicos* (de novia, de ceremonia, de tejido batista, clásicos, de madera, de 23 cm) y añade *Medias y pantis › Caballero*. Columnas nuevas: `subcategorias.padre` (tercer nivel) y `productos.tambien` (un producto en varias secciones). Ya va incluido en `instalar.sql`.
 
 ## Avisos por correo (función `avisos`)
 

@@ -149,7 +149,7 @@ function sugerir(q, n = 6){
   const ws = palabras(q || "");
   if (!ws.length) return { productos: [], subcategorias: [] };
   const subs = [];
-  for (const cat of Object.keys(D.CATS)) for (const s of D.subcategorias(cat)) {
+  for (const cat of Object.keys(D.CATS)) for (const s of D.subcategorias(cat).flatMap(x => [x, ...(x.hijas || [])])) {
     const t = tokens(s.n);
     if (ws.every(w => t.some(x => x.startsWith(raiz(w)) || (SINONIMOS[raiz(w)]||[]).includes(x)))) subs.push({ cat, id: s.id, n: s.n });
   }
