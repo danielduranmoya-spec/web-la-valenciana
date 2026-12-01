@@ -80,6 +80,7 @@ async function cargar(){
     q("categorias", t => t.select("*").order("orden")),
     q("subcategorias", t => t.select("*").order("orden"))
   ]);
+  S.conTambien = prods.some(r => "tambien" in r);    // la columna llega con actualizar-5.sql
   S.productos = prods.map(aProd); PID = Object.fromEntries(S.productos.map(p => [p.id, p]));
   S.pedidos = peds.map(aPed);
   S.movs = movs.map(m => ({ t: Date.parse(m.t), id: m.producto, q: +m.cantidad, motivo: m.motivo || "", quien: m.quien || "" }));
@@ -508,6 +509,8 @@ function abrirProducto(id){
     <label class="c ancho">Nombre<input class="campo" id="fn" value="${esc(p.n)}" placeholder="Ej.: Hilo de coser algodón 250 m"></label>
     <label class="c">Sección<select class="campo" id="fc">${S.cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>
     <label class="c">Subsección<select class="campo" id="fs">${subsDe(p.cat).map(s => `<option value="${s.id}" ${p.sub === s.id ? "selected" : ""}>${esc(nombreSub(s))}</option>`).join("")}</select></label>
+    <div class="c ancho"><span>También aparece en <small>Opcional. Marque otras secciones donde deba salir este mismo producto (p. ej. el calcetín de ejecutivo en Caballero y en Medias y pantis › Caballero).</small></span>
+      <div class="tambien" id="ftb"></div></div>
     <label class="c">Precio de venta (€) <small>IVA incluido</small><input class="campo" id="fpr" inputmode="decimal" value="${p.precio ? p.precio.toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
     <label class="c">Coste (€) <small>Para el margen; no se ve en la web</small><input class="campo" id="fco" inputmode="decimal" value="${p.coste ? p.coste.toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
     <label class="c">Stock<input class="campo" id="fu" inputmode="decimal" value="${coma(p.uds)}"></label>
@@ -530,7 +533,18 @@ function abrirProducto(id){
     <p class="mini ancho" id="fmarg"></p>
     <p class="ancho error" id="ferr" role="alert"></p>
   </form>`, `<button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn prin" type="button" id="fok">${id ? "Guardar cambios" : "Añadir a la tienda"}</button>`);
-  $("#fc").onchange = e => $("#fs").innerHTML = subsDe(e.target.value).map(s => `<option value="${s.id}">${esc(nombreSub(s))}</option>`).join("");
+  // «También aparece en»: casillas con las demás subsecciones de la misma sección
+  let tambien = Array.isArray(p._fila.tambien) ? p._fila.tambien.slice() : [];
+  const pintarTambien = () => {
+    const c = $("#fc").value, sub = $("#fs").value;
+    if (!S.conTambien) { $("#ftb").innerHTML = '<p class="mini" style="margin:0">Para usarlo, ejecute antes <b>actualizar-5.sql</b> en Supabase.</p>'; return; }
+    tambien = tambien.filter(t => t !== sub && subsDe(c).some(s => s.id === t));
+    $("#ftb").innerHTML = subsDe(c).filter(s => s.id !== sub).map(s => `<label class="marcar"><span class="interr"><input type="checkbox" data-tb="${esc(s.id)}" ${tambien.includes(s.id) ? "checked" : ""}><span></span></span>${esc(nombreSub(s))}</label>`).join("");
+    $("#ftb").querySelectorAll("[data-tb]").forEach(x => x.onchange = () => { tambien = x.checked ? [...new Set([...tambien, x.dataset.tb])] : tambien.filter(t => t !== x.dataset.tb); });
+  };
+  $("#fc").onchange = e => { $("#fs").innerHTML = subsDe(e.target.value).map(s => `<option value="${s.id}">${esc(nombreSub(s))}</option>`).join(""); pintarTambien(); };
+  $("#fs").onchange = pintarTambien;
+  pintarTambien();
   const marg = () => { const v = leerNum($("#fpr").value), c = leerNum($("#fco").value); $("#fmarg").textContent = v > 0 && c > 0 ? `Margen: ${eur(v / 1.21 - c)} por ${$("#fme").checked ? "metro" : "unidad"} (${Math.round((v / 1.21 - c) / (v / 1.21) * 100)} % sin IVA)` : ""; };
   $("#fpr").oninput = marg; $("#fco").oninput = marg; marg();
   // fotos: lista de URLs; las nuevas se suben al elegirlas
@@ -565,6 +579,7 @@ function abrirProducto(id){
       uds: Math.max(0, leerNum($("#fu").value) || 0), umbral: Math.max(0, leerNum($("#fum").value) || 0),
       variantes: variantes.length ? variantes : [{ n: "Único" }], medidas, tipo_medida: medidas.length ? (p._fila.tipo_medida || "medida") : null,
       descripcion: $("#fd").value.trim(), detalles: $("#fdt").value.split("\n").map(x => x.trim()).filter(Boolean), etiqueta: $("#fet").value.trim() || null, fotos, por_metro: $("#fme").checked, visible: $("#fvi").checked, destacado: $("#fde").checked, novedad: $("#fno").checked };
+    if (S.conTambien) fila.tambien = tambien.filter(t => t !== sub);
     $("#fok").disabled = true;
     try {
       if (id) {
