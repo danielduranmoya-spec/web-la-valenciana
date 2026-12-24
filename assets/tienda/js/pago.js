@@ -53,6 +53,15 @@ function articulos(){
   });
 }
 
+/** Código del error de PayPal (INSTRUMENT_DECLINED, PERMISSION_DENIED…); si no trae ninguno, el principio del mensaje. */
+function codigo(err){
+  const m = String((err && err.message) || err || "");
+  const issue = m.match(/"issue"\s*:\s*"([A-Z0-9_]+)"/) || m.match(/"name"\s*:\s*"([A-Z0-9_]+)"/) || m.match(/\b[A-Z0-9]+(?:_[A-Z0-9]+)+\b/);
+  return issue ? issue[1] || issue[0] : corta(m, 160);
+}
+/** En modo de prueba se enseña el motivo técnico; a los clientes, no. */
+const detalle = c => cfg().prueba && c ? ` (Detalle de la prueba: ${c})` : "";
+
 function botones(paypal, cont, { validar, datos, decir, hecho }){
   let ref = null;
   const mon = () => cfg().moneda || "EUR";
@@ -93,14 +102,29 @@ function botones(paypal, cont, { validar, datos, decir, hecho }){
       return a.order.authorize().then(det => {
         const pu = det && det.purchase_units && det.purchase_units[0];
         const au = pu && pu.payments && pu.payments.authorizations && pu.payments.authorizations[0];
-        if (!(det.status === "COMPLETED" || (au && (au.status === "CREATED" || au.status === "PENDING")))) {
-          decir("El pago no se ha completado. No se ha cobrado nada; inténtalo de nuevo.", true); return;
+        // El pedido puede salir COMPLETED con la autorización denegada: manda el estado de la autorización.
+        if (!au || !(au.status === "CREATED" || au.status === "PENDING")) {
+          const r = (au && au.processor_response) || {};
+          console.error("[pago] autorización no válida:", au ? au.status : "sin autorización", r.response_code || "");
+          decir("El banco no ha aceptado el pago y no se ha cobrado nada. Prueba con otra tarjeta o con PayPal." + detalle([au ? au.status : "SIN_AUTORIZACION", r.response_code].filter(Boolean).join(" ")), true);
+          return;
         }
         hecho(datos(), { ref: ref || det.id, id: det.id });
+      }, err => {
+        const cod = codigo(err);
+        console.error("[pago] authorize:", err);
+        if (cod === "INSTRUMENT_DECLINED") {
+          decir("El banco no ha aceptado esa tarjeta y no se ha cobrado nada. Elige otra forma de pago." + detalle(cod), true);
+          return a.restart();
+        }
+        decir("No hemos podido confirmar el pago. Antes de volver a intentarlo, llámanos o escríbenos por WhatsApp y lo comprobamos." + detalle(cod), true);
       });
     },
     onCancel: () => decir("Has cancelado el pago. No se ha cobrado nada y tu cesta sigue guardada."),
-    onError: () => decir("Ha habido un problema con el pago y no se ha cobrado nada. Inténtalo otra vez o envíanos el pedido por WhatsApp.", true)
+    onError: err => {
+      console.error("[pago] PayPal:", err);
+      decir("Ha habido un problema con el pago y no se ha cobrado nada. Inténtalo otra vez o envíanos el pedido por WhatsApp." + detalle(codigo(err)), true);
+    }
   }).render(cont);
 }
 
