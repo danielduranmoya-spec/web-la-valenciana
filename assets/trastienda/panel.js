@@ -312,7 +312,7 @@ V.pedidos = () => {
   const grupos = { activos: ["cobrar", "preparar", "recoger"], ...Object.fromEntries(Object.keys(ESTADOS).map(k => [k, [k]])), todos: Object.keys(ESTADOS) };
   const nombres = { activos: "Por atender", todos: "Todos", ...Object.fromEntries(Object.entries(ESTADOS).map(([k, v]) => [k, v.n])) };
   const q = f.q.trim().toLowerCase();
-  const lista = S.pedidos.filter(p => grupos[f.estado].includes(p.estado) && (!q || (p.ref + " " + p.cli + " " + p.loc + " " + p.tel + " " + p.email).toLowerCase().includes(q)));
+  const lista = S.pedidos.filter(p => grupos[f.estado].includes(p.estado) && (!q || (p.ref + " " + p.cli + " " + p.loc + " " + p.tel + " " + p.email + " " + p.notas).toLowerCase().includes(q)));
   const total = lista.filter(p => p.estado !== "cancelado").reduce((s, p) => s + p.total, 0);
   return cab("Pedidos", "Los pedidos de la web entran aquí solos y descuentan el stock. Los pagos con tarjeta quedan reservados en PayPal hasta que los cobre.", `<button class="btn" type="button" id="nuevoMostrador">${ic("mas")}Anotar venta de mostrador</button><button class="btn" type="button" id="exportar">Descargar en Excel</button>`) + `<div class="vista">
   <div class="filtros"><input class="campo buscar" id="pq" type="search" placeholder="Buscar por cliente, referencia, teléfono…" value="${esc(f.q)}" aria-label="Buscar pedidos">
@@ -334,7 +334,7 @@ function exportarPedidos(){
   const f = F.pedidos, q = f.q.trim().toLowerCase();
   const grupos = { activos: ["cobrar", "preparar", "recoger"], todos: Object.keys(ESTADOS) };
   const est = grupos[f.estado] || [f.estado];
-  const lista = S.pedidos.filter(p => est.includes(p.estado) && (!q || (p.ref + " " + p.cli + " " + p.loc + " " + p.tel + " " + p.email).toLowerCase().includes(q)));
+  const lista = S.pedidos.filter(p => est.includes(p.estado) && (!q || (p.ref + " " + p.cli + " " + p.loc + " " + p.tel + " " + p.email + " " + p.notas).toLowerCase().includes(q)));
   const c = v => `"${String(v ?? "").replace(/"/g, '""')}"`, n = v => String((+v || 0).toFixed(2)).replace(".", ",");
   const filas = [["Pedido", "Fecha", "Cliente", "Teléfono", "Correo", "Entrega", "Dirección", "Pago", "Estado", "Artículos", "Subtotal", "Descuento", "Envío", "Total", "Nota"]]
     .concat(lista.map(p => [p.ref, new Date(p.t).toLocaleString("es-ES"), p.cli, p.tel, p.email, p.entrega === "casa" ? "Envío" : "Recogida", p.loc, CANAL[p.canal] || p.canal, ESTADOS[p.estado].n,
